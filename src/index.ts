@@ -36,20 +36,28 @@ async function fetchFreshToken(workspaceUrl: string): Promise<string> {
     headers: { Cookie: `d=${cookie}`, "User-Agent": UA },
     redirect: "follow",
   });
+  // The status code is not a reliable auth signal. Since the workspace moved to
+  // Enterprise Grid, Slack answers this request with 403 while still embedding
+  // a complete, authenticated boot_data — api_token included. So the body is the
+  // source of truth: if a token is in there, the session is good regardless of
+  // status, and we only interpret the status when there's no token to be found.
+  const html = await res.text();
+  const m = html.match(/"api_token":"(xoxc-[A-Za-z0-9-]+)"/);
+  if (m) {
+    if (!res.ok) {
+      log("WARN", `GET ${workspaceUrl} → ${res.status} but boot_data carried a token; continuing`);
+    }
+    return m[1];
+  }
   if (res.status === 401 || res.status === 403) {
     throw new Error(
-      `GET ${workspaceUrl} → ${res.status} (the d cookie is likely invalid; re-run \`npm run print-cookie\` and update SLACK_D_COOKIE)`,
+      `GET ${workspaceUrl} → ${res.status} with no api_token in the body (the d cookie is likely invalid; re-run \`npm run print-cookie\` and update SLACK_D_COOKIE)`,
     );
   }
   if (!res.ok) throw new Error(`GET ${workspaceUrl} → HTTP ${res.status}`);
-  const html = await res.text();
-  const m = html.match(/"api_token":"(xoxc-[A-Za-z0-9-]+)"/);
-  if (!m) {
-    throw new Error(
-      `no api_token in ${workspaceUrl} response (cookie may be invalid)`,
-    );
-  }
-  return m[1];
+  throw new Error(
+    `no api_token in ${workspaceUrl} response (cookie may be invalid)`,
+  );
 }
 
 // Errors that mean the xoxc token went stale and we should re-fetch it from
