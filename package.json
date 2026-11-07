@@ -15,7 +15,7 @@
     "event-emitter": "^0.3.5",
     "three": "^0.128.0",
     "tsx": "^4.19.2",
-    "ws": "^8.18.0"
+    "ws": "^8.21.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.11",
